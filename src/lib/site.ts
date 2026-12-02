@@ -28,7 +28,7 @@ export const site = {
   },
   rating: { value: 5.0, count: 114 },
   links: {
-    booking: "https://cashbarber.com.br",
+    booking: "https://cashbarber.com.br/RobsonSouza",
     instagram: "https://www.instagram.com/balaskabarbearia/",
     maps: "https://share.google/hMmBAv3rrYG2h7Pjp",
     directions:
