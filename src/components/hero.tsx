@@ -6,7 +6,7 @@ import { CalendarCheck, MapPin, Star } from "lucide-react";
 import { site } from "@/lib/site";
 import { Cta } from "@/components/ui/cta";
 import { EASE_SIGNATURE, DURATION } from "@/components/motion-primitives";
-import { useGSAP } from "@gsap/react";
+import { ScissorsScrub } from "@/components/scissors-scrub";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -14,63 +14,32 @@ const headline = ["Corte", "que", "impõe", "respeito."];
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
   const reduced = useReducedMotion();
 
 
+  // A tesoura se anima sozinha (ScissorsScrub). Aqui só se esconde o quadro
+  // fixo depois que o hero sai da tela.
   useLayoutEffect(() => {
-    gsap.registerPlugin(useGSAP, ScrollTrigger);
-    const video = videoRef.current;
-    if (!video) return;
-    const SCRUB = 0.5;
+    gsap.registerPlugin(ScrollTrigger);
 
-    // iOS Safari ignora currentTime programático em silêncio até o vídeo
-    // ser "desbloqueado" por um play() real pelo menos uma vez — sem isso,
-    // o scrub simplesmente não faz nada no iPhone, mesmo funcionando no
-    // desktop (onde essa restrição não existe).
-    video.play().then(() => video.pause()).catch(() => { });
+    const visibility = ScrollTrigger.create({
+      trigger: ref.current,
+      start: "top top",
+      end: "bottom top",
+      onLeave: () => ref.current?.classList.add("invisible"),
+      onEnterBack: () => ref.current?.classList.remove("invisible"),
+    });
 
-    const bindVideoScrub = () => {
-      gsap.to(video, {
-        currentTime: 4,
-        ease: "none",
-        scrollTrigger: {
-          trigger: ref.current,
-          start: "top top",
-          end: "bottom 600px",
-          scrub: SCRUB,
-        },
-      });
-
-      // Só callbacks, sem tween de propriedade nenhuma — ScrollTrigger.create
-      // é a API certa aqui (gsap.to(ref, {...}) não funciona: ref é o objeto
-      // do React, não o elemento; virava um tween que não anima nada).
-      ScrollTrigger.create({
-        trigger: ref.current,
-        start: "top top",
-        end: "bottom top",
-        onLeave: () => ref.current?.classList.add("invisible"),
-        onEnterBack: () => ref.current?.classList.remove("invisible"),
-      });
-
-      // O site é exportado como estático e hospedado no Render — sem isso,
-      // se o usuário rolar antes do vídeo/fontes terminarem de carregar
-      // (rede mais lenta, comum em 4G), o ScrollTrigger mede a página com
-      // o layout ainda incompleto e o scrub trava em 0 até a próxima
-      // recarga. Um refresh() depois que tudo assentar corrige a medição.
-      requestAnimationFrame(() => ScrollTrigger.refresh());
-      document.fonts?.ready.then(() => ScrollTrigger.refresh());
-    };
-
-    if (video.readyState >= 1) bindVideoScrub();
-    else video.addEventListener("loadedmetadata", bindVideoScrub, { once: true });
-
+    // O site é estático: se o usuário rolar antes de as fontes chegarem, o
+    // ScrollTrigger mede a página incompleta. Um refresh() depois corrige.
+    const frame = requestAnimationFrame(() => ScrollTrigger.refresh());
+    document.fonts?.ready.then(() => ScrollTrigger.refresh());
 
     return () => {
-      video.removeEventListener("loadedmetadata", bindVideoScrub);
-      gsap.killTweensOf(video);
-    }
-  }, [])
+      cancelAnimationFrame(frame);
+      visibility.kill();
+    };
+  }, []);
 
   return (
     <section
@@ -167,17 +136,7 @@ export function Hero() {
                 45° tem bounding box ~1,41x o lado, então precisa encolher
                 bastante no mobile pra não flertar com a borda da tela. */}
             <div className="video-vignette relative aspect-square h-48 overflow-hidden rotate-45 sm:h-64 md:h-80 lg:h-125">
-              <video
-                ref={videoRef}
-                className="absolute inset-0 h-full w-full scale-100 object-cover"
-                style={{ mixBlendMode: "screen" }}
-                muted
-                playsInline
-                preload="auto"
-                poster="/video/scissors-corner-poster.jpg"
-              >
-                <source src="/video/scissors-corner-scrub.mp4" type="video/mp4" />
-              </video>
+              <ScissorsScrub />
             </div>
           </div>
 
